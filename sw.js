@@ -1,5 +1,4 @@
-// 负责把网页悄悄存进手机，断网也能直接打开
-const cacheName = 'bleLightV2';
+const cacheName = 'bleLightV3';
 const files = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', e => {
@@ -8,9 +7,18 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(self.clients.claim());
+  e.waitUntil(
+    caches.keys().then(ks => Promise.all(ks.filter(k => k !== cacheName).map(k => caches.delete(k))))
+  );
+  self.clients.claim();
 });
 
 self.addEventListener('fetch', e => {
-  e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
+  e.respondWith(
+    fetch(e.request).then(res => {
+      const copy = res.clone();
+      caches.open(cacheName).then(c => c.put(e.request, copy));
+      return res;
+    }).catch(() => caches.match(e.request))
+  );
 });

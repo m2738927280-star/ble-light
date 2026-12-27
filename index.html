@@ -81,7 +81,9 @@ async function connectBle() {
     const svc = await srv.getPrimaryService(svcUuid);
 
     step = '核对通道编号';
-    bleChar = await svc.getCharacteristic(charUuid);
+    const chars = await svc.getCharacteristics();
+    if (!chars.length) throw new Error('小黑板服务里没有找到任何通道');
+    bleChar = chars[0];
 
     try {
       await bleChar.startNotifications();

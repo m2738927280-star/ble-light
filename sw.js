@@ -1,5 +1,5 @@
 // 负责把网页悄悄存进手机，断网也能直接打开
-const cacheName = 'bleLightV1';
+const cacheName = 'bleLightV2';
 const files = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', e => {

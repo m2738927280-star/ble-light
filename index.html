@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-  
+
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -54,6 +54,7 @@ function setStatus(txt) {
 
 async function connectBle() {
   if (!navigator.bluetooth) return setStatus('当前浏览器不支持蓝牙，请改用 Chrome 或 Edge');
+  let step = '搜索设备';
   try {
     setStatus('正在搜索 ESP32_Light...');
     const dev = await navigator.bluetooth.requestDevice({
@@ -65,8 +66,21 @@ async function connectBle() {
       setStatus('蓝牙已断开，点上方按钮重连');
     });
 
-    const srv = await dev.gatt.connect();
+    step = '建立蓝牙连接';
+    setStatus('已选中设备，正在连接...');
+    let srv;
+    try {
+      srv = await dev.gatt.connect();
+    } 
+    catch (_) {
+      await new Promise(r => setTimeout(r, 600));
+      srv = await dev.gatt.connect();
+    }
+
+    step = '核对服务编号';
     const svc = await srv.getPrimaryService(svcUuid);
+
+    step = '核对通道编号';
     bleChar = await svc.getCharacteristic(charUuid);
 
     try {
@@ -75,15 +89,16 @@ async function connectBle() {
         const msg = new TextDecoder().decode(e.target.value);
         if (msg.includes('OK')) setStatus('小黑板已收到新 Wi-Fi，正在绿灯重启连网');
       });
-    }
+    } 
     catch (_) {}
 
     setStatus('已连上小黑板，可以控灯或配网');
-  }
+  } 
   catch (err) {
-    setStatus('连接取消或失败，请确认板子在离线模式且手机开了蓝牙和定位');
+    setStatus(`卡在[${step}]：${err.name} - ${err.message}`);
   }
 }
+
 
 async function writeText(text) {
   if (!bleChar) return setStatus('请先点上方按钮连接小黑板蓝牙');

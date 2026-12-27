@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<title>蓝牙离线控灯</title>
+<style>
+  body{font-family:sans-serif;max-width:420px;margin:20px auto;padding:0 16px;text-align:center}
+  .status{color:#666;font-size:14px;margin:10px 0 14px}
+  .mainBtn{width:100%;padding:14px;font-size:16px;border:none;border-radius:10px;background:#111;color:#fff;cursor:pointer}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+  .grid button{padding:14px 0;font-size:16px;border:none;border-radius:8px;color:#fff;cursor:pointer}
+  input{width:100%;box-sizing:border-box;padding:10px;margin:6px 0;font-size:16px}
+</style>
+</head>
+
+<body>
+  <h2>蓝牙离线控灯</h2>
+  <div id="status" class="status">未连接，请先点击下方连接小黑板</div>
+  <button class="mainBtn" onclick="connectBle()">连接小黑板蓝牙</button>
+
+  <div class="grid">
+    <button style="background:#e53935" onclick="sendCmd('red','红')">红</button>
+    <button style="background:#43a047" onclick="sendCmd('green','绿')">绿</button>
+    <button style="background:#1e88e5" onclick="sendCmd('blue','蓝')">蓝</button>
+    <button style="background:#fbc02d;color:#222" onclick="sendCmd('yellow','黄')">黄</button>
+    <button style="background:#8e24aa" onclick="sendCmd('purple','紫')">紫</button>
+    <button style="background:#00acc1" onclick="sendCmd('cyan','青')">青</button>
+    <button style="background:#ddd;color:#222" onclick="sendCmd('white','白')">白</button>
+    <button style="background:#333" onclick="sendCmd('off','关灯')">关灯</button>
+  </div>
+
+  <hr>
+  <h3>蓝牙给小黑板配网</h3>
+  <form onsubmit="sendWiFi(event)">
+    <input id="ssid" placeholder="家里 2.4G Wi-Fi 名字" required>
+    <input id="pass" type="password" placeholder="Wi-Fi 密码">
+    <button class="mainBtn" type="submit">蓝牙发送并联网</button>
+  </form>
+
+<script>
+const svcUuid = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+const charUuid = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+const statusEl = document.getElementById('status');
+let bleChar = null;
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+
+function setStatus(txt) {
+  statusEl.textContent = txt;
+}
+
+async function connectBle() {
+  if (!navigator.bluetooth) return setStatus('当前浏览器不支持蓝牙，请改用 Chrome 或 Edge');
+  try {
+    setStatus('正在搜索 ESP32_Light...');
+    const dev = await navigator.bluetooth.requestDevice({
+      filters: [{ name: 'ESP32_Light' }],
+      optionalServices: [svcUuid]
+    });
+    dev.addEventListener('gattserverdisconnected', () => {
+      bleChar = null;
+      setStatus('蓝牙已断开，点上方按钮重连');
+    });
+
+    const srv = await dev.gatt.connect();
+    const svc = await srv.getPrimaryService(svcUuid);
+    bleChar = await svc.getCharacteristic(charUuid);
+
+    try {
+      await bleChar.startNotifications();
+      bleChar.addEventListener('characteristicvaluechanged', e => {
+        const msg = new TextDecoder().decode(e.target.value);
+        if (msg.includes('OK')) setStatus('小黑板已收到新 Wi-Fi，正在绿灯重启连网');
+      });
+    }
+    catch (_) {}
+
+    setStatus('已连上小黑板，可以控灯或配网');
+  }
+  catch (err) {
+    setStatus('连接取消或失败，请确认板子在离线模式且手机开了蓝牙和定位');
+  }
+}
+
+async function writeText(text) {
+  if (!bleChar) return setStatus('请先点上方按钮连接小黑板蓝牙');
+  const bytes = new TextEncoder().encode(text + '\n');
+  for (let i = 0; i < bytes.length; i += 20) {
+    await bleChar.writeValueWithResponse(bytes.slice(i, i + 20));
+  }
+  return true;
+}
+
+async function sendCmd(cmd, name) {
+  if (await writeText(cmd)) setStatus(`已通过蓝牙发送：${name}`);
+}
+
+async function sendWiFi(e) {
+  e.preventDefault();
+  const s = document.getElementById('ssid').value.trim();
+  const p = document.getElementById('pass').value.trim();
+  if (!s) return;
+  if (await writeText(`${s}|||${p}`)) setStatus('已发送 Wi-Fi 信息，等待小黑板回复...');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+
+{
+  "description":"让手机允许把它像独立 App 一样固定到桌面",
+  "name": "蓝牙离线控灯",
+  "short_name": "蓝牙控灯",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#fff",
+  "theme_color": "#111"
+}
